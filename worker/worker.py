@@ -4,6 +4,9 @@ Long-polls the SQS queue, synthesizes speech with Kokoro, and writes results to 
 Outbound-only: no inbound ports. Auth/identity already happened at the API edge;
 each job message carries a trusted user_id.
 
+Deploy: managed by the ai.readaloud.deploy launchd timer, which pulls this repo
+and restarts the worker when worker.py/tts.py change. Edit here + push, not on the Mini.
+
 S3 layout (bucket = $RA_DATA_BUCKET):
     {user_id}/{job_id}.mp3        audio
     {user_id}/{job_id}.json       metadata (title, date, voice, size, duration)
