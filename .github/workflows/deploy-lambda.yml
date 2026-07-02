@@ -1,0 +1,58 @@
+name: deploy-lambda
+
+# Deploy the read-aloud Lambda (API + frontend) on pushes to main that touch cloud/.
+# Auth: GitHub OIDC -> a scoped AWS IAM role (no long-lived AWS keys in the repo).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'cloud/**'
+      - '.github/workflows/deploy-lambda.yml'
+  workflow_dispatch: {}
+
+# Least privilege: only the OIDC token + repo read. Nothing else.
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-lambda
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      AWS_REGION: us-east-1
+      FUNCTION_NAME: read-aloud-api
+      APP_URL: https://read2me.flomedia.io
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Build deployment zip
+        run: ./build.sh
+        working-directory: cloud
+
+      - name: Deploy to Lambda
+        run: |
+          aws lambda update-function-code \
+            --function-name "$FUNCTION_NAME" \
+            --zip-file fileb://cloud/function.zip \
+            --no-cli-pager
+          aws lambda wait function-updated --function-name "$FUNCTION_NAME"
+
+      - name: Smoke test
+        run: |
+          code=$(curl -sS -o /dev/null -w '%{http_code}' "$APP_URL/")
+          echo "GET $APP_URL/ -> HTTP $code"
+          test "$code" = "200"

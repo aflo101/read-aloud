@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>ai.readaloud.worker</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/alex/read-aloud/.venv/bin/python</string>
+        <string>/Users/alex/read-aloud/worker.py</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>/Users/alex/read-aloud</string>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>StandardOutPath</key>
+    <string>/Users/alex/read-aloud/logs/worker.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/alex/read-aloud/logs/worker.log</string>
+</dict>
+</plist>

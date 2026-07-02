@@ -1,0 +1,9 @@
+# read-aloud Lambda deps (boto3 is provided by the Lambda runtime — not bundled).
+# All pure-Python except charset-normalizer; build.sh fetches Linux wheels.
+google-auth
+rsa
+cachetools
+pyasn1
+pyasn1-modules
+requests
+PyJWT

@@ -1,0 +1,21 @@
+# --- Private / never-public (this is a PUBLIC repo) ---
+# Full internal ops doc (source of truth, stays local). Public face is README.md.
+project.md
+# Real allowlist = personal emails / access list. Public repo ships the example only.
+config/allowlist.json
+
+# Lambda build artifacts
+cloud/function.zip
+cloud/pkg/
+cloud/build/
+cloud/package/
+*.pyc
+__pycache__/
+
+# Secrets / credentials (these live on the server + SSM, never here)
+aws.env
+*.env
+secrets*
+
+# OS
+.DS_Store
