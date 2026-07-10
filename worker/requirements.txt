@@ -1,0 +1,14 @@
+# read-aloud worker deps — runs on the Mac Mini (Python 3.12 venv, Apple Silicon).
+# TTS: Kokoro (PyTorch). espeak-ng (Homebrew) is required at runtime for phonemization.
+# spaCy en_core_web_sm model auto-downloads on Kokoro's first run.
+# Pinned 2026-07-10 to the versions installed on the Mini. Trimmed to what
+# worker.py/tts.py actually import (older fastapi/uvicorn app deps intentionally dropped).
+boto3==1.43.36
+kokoro==0.9.4
+misaki==0.9.4
+torch==2.12.1
+numpy==2.5.0
+soundfile==0.14.0
+requests==2.34.2
+trafilatura==2.1.0
+spacy==3.8.14
