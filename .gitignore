@@ -19,3 +19,20 @@ secrets*
 
 # OS
 .DS_Store
+
+# --- git-harness-sync base ---
+.DS_Store
+secrets.env
+*.env
+.env
+.env.*
+*.pem
+*.key
+*.p12
+.sync-lock
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
