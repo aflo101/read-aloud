@@ -74,7 +74,7 @@ jobs:
 
           ver=""
           if ver=$(aws lambda publish-version --function-name "$FUNCTION_NAME" --code-sha256 "$sha" \
-                 --description "pre-deploy snapshot, before ${GITHUB_SHA::7}" --query Version --output text); then
+                 --description "pre-deploy snapshot, before ${GITHUB_SHA::7}" --query Version --output text 2>/dev/null); then  # the AccessDenied text names the role ARN (account id); keep it out of the public log
             ok=1; echo "published pre-deploy version: $ver"
           else
             ver=""; echo "::warning::lambda:PublishVersion failed - no Lambda version published"
@@ -105,7 +105,7 @@ jobs:
           aws lambda update-function-code \
             --function-name "$FUNCTION_NAME" \
             --zip-file fileb://cloud/function.zip \
-            --no-cli-pager
+            --query CodeSha256 --output text --no-cli-pager  # full output echoes env values (public log)
           aws lambda wait function-updated --function-name "$FUNCTION_NAME"
 
       - name: Smoke test
