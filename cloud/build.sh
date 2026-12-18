@@ -10,7 +10,8 @@ mkdir pkg
 python3 -m pip install --quiet --target pkg \
   --platform manylinux2014_x86_64 --implementation cp --python-version 3.12 --only-binary=:all: \
   -r requirements.txt
-cp lambda_function.py index.html pkg/
+cp lambda_function.py index.html sw.js manifest.webmanifest pkg/
+mkdir -p pkg/icons && cp icons/*.png pkg/icons/
 ( cd pkg && zip -qr ../function.zip . )
 echo "built $(pwd)/function.zip"
 

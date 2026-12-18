@@ -2,8 +2,17 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>read-aloud</title>
+<link rel="manifest" href="/manifest.webmanifest" />
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="read2me" />
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)" />
 <script src="https://accounts.google.com/gsi/client" async></script>
 <style>
   :root { color-scheme: light dark; }
@@ -11,8 +20,14 @@
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     margin: 0; line-height: 1.5;
+    -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+    overflow-x: hidden;
   }
-  .layout { display: flex; gap: 1.5rem; max-width: 1100px; margin: 0 auto; padding: 1.5rem 1.25rem; }
+  .layout {
+    display: flex; gap: 1.5rem; max-width: 1100px; margin: 0 auto;
+    padding: max(1.5rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right))
+             max(1.5rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left));
+  }
   main { flex: 1; min-width: 0; }
 
   /* sidebar */
@@ -24,7 +39,8 @@
   #histList { display: flex; flex-direction: column; gap: .15rem; }
   .hist-item {
     display: flex; align-items: flex-start; gap: .4rem;
-    padding: .5rem; border-radius: 8px; cursor: pointer;
+    padding: .5rem; border-radius: 8px; cursor: pointer; min-height: 44px;
+    -webkit-tap-highlight-color: transparent;
   }
   .hist-item:hover { background: rgba(128,128,128,.12); }
   .hist-item.active { background: rgba(37,99,235,.18); }
@@ -36,20 +52,22 @@
   .hist-item .sub { font-size: .78rem; opacity: .65; margin-top: .1rem; }
   .hist-item .del {
     border: none; background: none; color: inherit; cursor: pointer;
-    opacity: .45; font-size: 1rem; line-height: 1; padding: .1rem .3rem;
+    opacity: .45; font-size: 1rem; line-height: 1; padding: 0;
+    min-width: 44px; min-height: 44px; margin: -.5rem -.5rem -.5rem 0; flex-shrink: 0;
   }
   .hist-item .del:hover { opacity: 1; color: #dc2626; }
   .empty { font-size: .85rem; opacity: .55; padding: .5rem; }
 
   .authbar { display: flex; align-items: center; gap: .75rem; margin-bottom: 1rem; flex-wrap: wrap; }
   .whoami { font-size: .9rem; opacity: .8; }
-  .linkbtn { border: none; background: none; color: #2563eb; cursor: pointer; font-size: .9rem; padding: 0; text-decoration: underline; }
+  .linkbtn { border: none; background: none; color: #2563eb; cursor: pointer; font-size: .9rem; padding: 0 .25rem; min-height: 44px; text-decoration: underline; }
   h1 { margin: 0 0 .25rem; font-size: 1.6rem; }
   p.sub { margin: 0 0 1.5rem; opacity: .7; }
   label { display: block; font-weight: 600; margin: 1rem 0 .35rem; }
   input[type=text], textarea, select {
     width: 100%; padding: .6rem .7rem; font-size: 1rem; border-radius: 8px;
     border: 1px solid rgba(128,128,128,.5); background: transparent; color: inherit;
+    min-height: 44px;
   }
   textarea { min-height: 140px; resize: vertical; font-family: inherit; }
   .row { display: flex; gap: 1rem; flex-wrap: wrap; align-items: end; }
@@ -57,6 +75,7 @@
   button#go {
     margin-top: 1.25rem; padding: .7rem 1.4rem; font-size: 1rem; font-weight: 600;
     border: none; border-radius: 8px; background: #2563eb; color: #fff; cursor: pointer;
+    min-height: 44px;
   }
   button#go:disabled { opacity: .55; cursor: default; }
   .or { text-align: center; opacity: .5; margin: 1rem 0; font-size: .9rem; }
@@ -69,14 +88,20 @@
   @keyframes slide { from { margin-left: 0; } to { margin-left: 65%; } }
   #pct { margin-top: .4rem; font-size: .9rem; opacity: .8; }
 
-  #status { margin-top: 1rem; min-height: 1.25rem; font-size: .92rem; }
+  #status { margin-top: 1rem; min-height: 1.25rem; font-size: .92rem; overflow-wrap: anywhere; }
   #status.err { color: #dc2626; }
   audio { width: 100%; margin-top: 1.25rem; display: none; }
-  #download { display: none; margin-top: .6rem; font-size: .92rem; }
+  #download { display: none; margin-top: .6rem; font-size: .92rem; padding: .7rem 0; }
 
   @media (max-width: 760px) {
     .layout { flex-direction: column; }
-    #sidebar { width: auto; border-right: none; border-bottom: 1px solid rgba(128,128,128,.25); padding-right: 0; padding-bottom: 1rem; }
+    #sidebar {
+      width: auto; order: 2; border-right: none; padding-right: 0;
+      border-top: 1px solid rgba(128,128,128,.25); padding-top: 1rem;
+    }
+    main { order: 1; }
+    button#go { width: 100%; }
+    h1 { font-size: 1.4rem; }
   }
 </style>
 </head>
@@ -158,7 +183,8 @@ window.onGoogleCredential = async (resp) => {
 };
 
 async function refreshAuth() {
-  const r = await fetch("/auth/me");
+  let r;
+  try { r = await fetch("/auth/me"); } catch (e) { setSignedOut(); return false; }
   if (r.ok) { setSignedIn(await r.json()); return true; }
   setSignedOut(); return false;
 }
@@ -252,8 +278,12 @@ function loadAudio(id, name) {
 }
 
 async function loadHistory() {
-  const r = await fetch("/history");
-  const items = await r.json();
+  let items;
+  try {
+    const r = await fetch("/history");
+    if (!r.ok) throw new Error(await errMsg(r));
+    items = await r.json();
+  } catch (e) { return; }
   const box = $("histList");
   box.innerHTML = "";
   if (!items.length) { box.innerHTML = '<p class="empty">No transcriptions yet.</p>'; return; }
@@ -333,6 +363,12 @@ function fmtDur(sec) {
 }
 
 refreshAuth();
+
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
+}
 </script>
 </body>
 </html>

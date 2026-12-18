@@ -72,6 +72,7 @@ cross-user access returns 404.
 ```
 cloud/lambda_function.py   the Lambda (API + frontend serving)
 cloud/index.html           the frontend (bundled into the Lambda zip)
+cloud/sw.js, manifest.webmanifest, icons/   PWA shell (Home Screen install + offline shell)
 cloud/build.sh             builds function.zip with Linux wheels
 cloud/requirements.txt     Lambda deps (boto3 comes from the runtime)
 worker/worker.py           the SQS -> Kokoro -> S3 worker

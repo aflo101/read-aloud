@@ -59,6 +59,29 @@ try:
         INDEX_HTML = _f.read()
 except OSError:
     INDEX_HTML = "<!doctype html><h1>read-aloud</h1>"
+
+# Static app-shell files (PWA): fixed list, bundled next to this file by build.sh.
+# path -> (bundled file, content-type, cache-control, binary)
+_STATIC_FILES = {
+    "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json", "no-cache", False),
+    "/sw.js": ("sw.js", "application/javascript; charset=utf-8", "no-cache", False),
+    "/icons/icon-192.png": ("icons/icon-192.png", "image/png", "public, max-age=86400", True),
+    "/icons/icon-512.png": ("icons/icon-512.png", "image/png", "public, max-age=86400", True),
+    "/icons/icon-maskable-512.png": ("icons/icon-maskable-512.png", "image/png", "public, max-age=86400", True),
+    "/icons/apple-touch-icon.png": ("icons/apple-touch-icon.png", "image/png", "public, max-age=86400", True),
+    "/apple-touch-icon.png": ("icons/apple-touch-icon.png", "image/png", "public, max-age=86400", True),
+    "/apple-touch-icon-precomposed.png": ("icons/apple-touch-icon.png", "image/png", "public, max-age=86400", True),
+}
+STATIC = {}
+for _path, (_file, _ctype, _cache, _binary) in _STATIC_FILES.items():
+    try:
+        with open(os.path.join(os.path.dirname(__file__), _file), "rb") as _f:
+            _raw = _f.read()
+    except OSError:
+        continue
+    STATIC[_path] = {"statusCode": 200, "headers": {"content-type": _ctype, "cache-control": _cache},
+                     "isBase64Encoded": _binary,
+                     "body": base64.b64encode(_raw).decode() if _binary else _raw.decode("utf-8")}
 _greq = greq.Request()
 
 
@@ -203,6 +226,9 @@ def handler(event, context):
     if method == "GET" and (not seg or seg == ["index.html"]):
         return {"statusCode": 200, "headers": {"content-type": "text/html; charset=utf-8"},
                 "body": INDEX_HTML}
+
+    if method == "GET" and event.get("rawPath", "/") in STATIC:
+        return dict(STATIC[event["rawPath"]])
 
     if seg == ["health"]:
         return reply(200, {"ok": True})
