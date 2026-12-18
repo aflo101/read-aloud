@@ -120,6 +120,7 @@
            data-auto_prompt="false"></div>
       <div class="g_id_signin" data-type="standard" data-size="medium"></div>
       <span id="whoami" class="whoami"></span>
+      <button id="feedbtn" class="linkbtn" style="display:none">Podcast feed</button>
       <button id="logout" class="linkbtn" style="display:none">Sign out</button>
     </div>
     <h1>read-aloud</h1>
@@ -191,6 +192,7 @@ async function refreshAuth() {
 function setSignedIn(u) {
   $("whoami").textContent = "Signed in as " + (u.name || u.email);
   $("logout").style.display = "inline";
+  $("feedbtn").style.display = "inline";
   const gbtn = document.querySelector(".g_id_signin");
   if (gbtn) gbtn.style.display = "none";
   btn.disabled = false;
@@ -199,11 +201,23 @@ function setSignedIn(u) {
 function setSignedOut() {
   $("whoami").textContent = "";
   $("logout").style.display = "none";
+  $("feedbtn").style.display = "none";
   const gbtn = document.querySelector(".g_id_signin");
   if (gbtn) gbtn.style.display = "";
   btn.disabled = true;
   $("histList").innerHTML = '<p class="empty">Sign in to see your history.</p>';
 }
+
+$("feedbtn").addEventListener("click", async () => {
+  const r = await fetch("/feed");
+  if (!r.ok) { setStatus(await errMsg(r), true); return; }
+  const { url } = await r.json();
+  try {
+    await navigator.clipboard.writeText(url);
+    $("feedbtn").textContent = "Copied ✓";
+    setTimeout(() => { $("feedbtn").textContent = "Podcast feed"; }, 2000);
+  } catch (e) { window.prompt("Podcast feed", url); }
+});
 
 $("logout").addEventListener("click", async () => {
   await fetch("/auth/logout", { method: "POST" });

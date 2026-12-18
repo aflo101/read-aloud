@@ -11,10 +11,14 @@ S3 layout (bucket = RA_DATA_BUCKET):
     {uid}/usage/{day}.json     daily job counter (quota)
 """
 import base64
+import hashlib
+import hmac
 import json
 import os
 import time
 import uuid
+from email.utils import formatdate
+from xml.sax.saxutils import escape
 
 import boto3
 import jwt
@@ -206,9 +210,84 @@ def list_history(uid):
                 m = _get_json(obj["Key"])
             except Exception:  # noqa: BLE001
                 continue
-            items.append({k: m.get(k) for k in ("id", "created", "source", "title", "voice", "size", "duration")})
+            items.append({k: m.get(k) for k in ("id", "created", "source", "url", "title", "voice", "size", "duration")})
     items.sort(key=lambda x: x.get("created") or 0, reverse=True)
     return items
+
+
+# --------------------------------------------------------------------------- #
+# private podcast feed
+# --------------------------------------------------------------------------- #
+# A podcast app can't sign in, so the feed URL carries a capability token:
+# "{uid}.{hmac}". The hmac is derived from the session secret (no extra storage);
+# rotating that secret rotates every feed URL.
+def _feed_sig(uid):
+    return hmac.new(SESSION_SECRET.encode(), f"feed-v1:{uid}".encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def feed_token(uid):
+    return f"{uid}.{_feed_sig(uid)}"
+
+
+def feed_uid(token):
+    uid, _, sig = (token or "").rpartition(".")
+    if uid and "/" not in uid and hmac.compare_digest(sig, _feed_sig(uid)):
+        return uid
+    return None
+
+
+def _host(event):
+    return event["requestContext"]["domainName"]
+
+
+def feed_xml(base, token, items):
+    eps = []
+    for m in items:
+        if not m.get("id"):
+            continue
+        title = m.get("title") or "Untitled"
+        desc = m.get("url") or title
+        eps.append(
+            "<item>"
+            f"<title>{escape(title)}</title>"
+            f"<description>{escape(desc)}</description>"
+            f'<guid isPermaLink="false">{escape(m["id"])}</guid>'
+            f"<pubDate>{formatdate(m.get('created') or 0, usegmt=True)}</pubDate>"
+            f'<enclosure url="{base}/feed/{token}/{escape(m["id"])}.mp3" length="{int(m.get("size") or 0)}" type="audio/mpeg"/>'
+            f"<itunes:duration>{int(m.get('duration') or 0)}</itunes:duration>"
+            "</item>")
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">'
+            "<channel><title>read2me</title>"
+            f"<link>{base}/</link><description>Articles read aloud.</description>"
+            "<language>en</language><itunes:block>Yes</itunes:block>"
+            f'<itunes:image href="{base}/icons/icon-512.png"/>'
+            + "".join(eps) + "</channel></rss>")
+
+
+def handle_feed(event, method, seg):
+    """Public, token-gated: /feed/{token}.xml and /feed/{token}/{id}.mp3"""
+    if method not in ("GET", "HEAD"):
+        return reply(404, {"detail": "not found"})
+    base = f"https://{_host(event)}"
+    if len(seg) == 2 and seg[1].endswith(".xml"):
+        token = seg[1][:-4]
+        uid = feed_uid(token)
+        if not uid:
+            return reply(404, {"detail": "not found"})
+        items = list_history(uid)
+        return {"statusCode": 200,
+                "headers": {"content-type": "application/rss+xml; charset=utf-8",
+                            "cache-control": "private, max-age=300"},
+                "body": "" if method == "HEAD" else feed_xml(base, token, items)}
+    if len(seg) == 3 and seg[2].endswith(".mp3"):
+        uid = feed_uid(seg[1])
+        key = f"{uid}/{seg[2][:-4]}.mp3"
+        if not uid or "/" in seg[2] or not _exists(key):
+            return reply(404, {"detail": "not found"})
+        return redirect(s3.generate_presigned_url("get_object",
+                        Params={"Bucket": BUCKET, "Key": key}, ExpiresIn=21600))
+    return reply(404, {"detail": "not found"})
 
 
 # --------------------------------------------------------------------------- #
@@ -229,6 +308,9 @@ def handler(event, context):
 
     if method == "GET" and event.get("rawPath", "/") in STATIC:
         return dict(STATIC[event["rawPath"]])
+
+    if seg and seg[0] == "feed" and len(seg) >= 2:
+        return handle_feed(event, method, seg)
 
     if seg == ["health"]:
         return reply(200, {"ok": True})
@@ -256,6 +338,9 @@ def handler(event, context):
 
     if method == "GET" and seg == ["auth", "me"]:
         return reply(200, {"sub": uid, "email": user.get("email"), "name": user.get("name")})
+
+    if method == "GET" and seg == ["feed"]:
+        return reply(200, {"url": f"https://{_host(event)}/feed/{feed_token(uid)}.xml"})
 
     if method == "POST" and seg == ["speak", "start"]:
         voice = (data.get("voice") or "af_heart").strip()

@@ -4,7 +4,7 @@
 // requests are not intercepted at all: they always go to the network, so no
 // signed-in data is stored here and sign-in works exactly as without the worker.
 // When a shell file changes, bump CACHE_VERSION so clients pick it up.
-const CACHE_VERSION = 'v1';
+const CACHE_VERSION = 'v2';
 const SHELL = [
   '/',
   '/manifest.webmanifest',
