@@ -43,6 +43,63 @@ jobs:
         run: ./build.sh
         working-directory: cloud
 
+      # Before-state for rollback, taken right before the code update:
+      #  1. publish an immutable Lambda version of the current $LATEST (lives in AWS), and
+      #  2. save the current code zip + redacted config as a workflow artifact (90 days).
+      # Public repo => the artifact is public: env var VALUES are dropped and 12-digit
+      # account ids are redacted from the config. The code itself is already public.
+      # Refuses to deploy if neither rollback point could be captured.
+      - name: Snapshot live Lambda (pre-deploy)
+        id: snapshot
+        run: |
+          set -uo pipefail
+          mkdir -p snapshot
+          ok=0
+          if ! aws lambda get-function-configuration --function-name "$FUNCTION_NAME" --output json > raw-config.json; then
+            echo "::error::lambda:GetFunctionConfiguration failed - not deploying"; exit 1
+          fi
+          jq '(.Environment.Variables // {} | keys) as $k | del(.Environment) | .EnvironmentVariableNames = $k' raw-config.json \
+            | sed -E 's/[0-9]{12}/REDACTED/g' > snapshot/config.json
+          rm -f raw-config.json
+          sha=$(jq -r .CodeSha256 snapshot/config.json)
+          echo "before CodeSha256: $sha"
+
+          if url=$(aws lambda get-function --function-name "$FUNCTION_NAME" --query Code.Location --output text) \
+             && curl -sSf -o snapshot/function.zip "$url"; then
+            got=$(openssl dgst -sha256 -binary snapshot/function.zip | base64)
+            if [ "$got" = "$sha" ]; then ok=1; echo "saved code zip ($got)"; else echo "::warning::zip sha $got != $sha"; fi
+          else
+            echo "::warning::lambda:GetFunction failed - code zip not saved"
+          fi
+
+          ver=""
+          if ver=$(aws lambda publish-version --function-name "$FUNCTION_NAME" --code-sha256 "$sha" \
+                 --description "pre-deploy snapshot, before ${GITHUB_SHA::7}" --query Version --output text); then
+            ok=1; echo "published pre-deploy version: $ver"
+          else
+            ver=""; echo "::warning::lambda:PublishVersion failed - no Lambda version published"
+          fi
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+          echo "code_sha=$sha" >> "$GITHUB_OUTPUT"
+          [ "$ok" = 1 ] || { echo "::error::no rollback point captured - not deploying"; exit 1; }
+
+          echo "---- ROLLBACK ----"
+          if [ -n "$ver" ]; then
+            echo "curl -sSo rb-v$ver.zip \"\$(aws lambda get-function --function-name $FUNCTION_NAME --qualifier $ver --query Code.Location --output text)\" && aws lambda update-function-code --function-name $FUNCTION_NAME --zip-file fileb://rb-v$ver.zip"
+          fi
+          if [ -f snapshot/function.zip ]; then
+            echo "gh run download $GITHUB_RUN_ID -R $GITHUB_REPOSITORY -n lambda-snapshot-$GITHUB_SHA -D rb && aws lambda update-function-code --function-name $FUNCTION_NAME --zip-file fileb://rb/function.zip"
+          fi
+
+      - name: Upload pre-deploy snapshot
+        if: steps.snapshot.outcome == 'success' && hashFiles('snapshot/function.zip') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: lambda-snapshot-${{ github.sha }}
+          path: snapshot/
+          retention-days: 90
+          if-no-files-found: error
+
       - name: Deploy to Lambda
         run: |
           aws lambda update-function-code \

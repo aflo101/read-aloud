@@ -1,6 +1,7 @@
 # read-aloud Lambda deps (boto3 is provided by the Lambda runtime — not bundled).
 # All pure-Python except charset-normalizer; build.sh fetches Linux wheels.
-# Pinned 2026-07-10 for reproducible builds — bump deliberately, not implicitly.
+# Direct deps only (human-edited). build.sh installs from requirements.lock, which pins
+# these plus every transitive dep with hashes — regenerate it whenever this file changes.
 google-auth==2.55.2
 rsa==4.9.1
 cachetools==7.1.4
